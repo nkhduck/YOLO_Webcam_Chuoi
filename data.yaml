@@ -1,0 +1,14 @@
+names:
+- overripe
+- ripe
+- unripe
+nc: 3
+roboflow:
+  license: CC BY 4.0
+  project: banana-uk1fz-tjivs
+  url: https://universe.roboflow.com/duck-tlsor/banana-uk1fz-tjivs/dataset/3
+  version: 3
+  workspace: duck-tlsor
+test: ../test/images
+train: ../train/images
+val: ../valid/images

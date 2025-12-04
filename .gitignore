@@ -1,0 +1,6 @@
+# Bỏ qua các file tạm của Python
+*.pyc
+__pycache__/
+
+# Bỏ qua thư mục môi trường ảo (nếu có)
+venv/
