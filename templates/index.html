@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống nhận diện độ chín chuối</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h1>🍌 Hệ thống nhận diện độ chín chuối</h1>
+                    <p class="subtitle">Ứng dụng AI trong nông nghiệp</p>
+                </div>
+                <div style="text-align: right;">
+                    {% if user %}
+                        <p style="color: white; margin-bottom: 10px;">Xin chào, <strong>{{ user.username }}</strong></p>
+                        <a href="/history" style="color: white; text-decoration: none; background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 5px; display: inline-block; margin-right: 10px;">📊 Lịch sử</a>
+                        <a href="/logout" style="color: white; text-decoration: none; background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 5px; display: inline-block;">🚪 Đăng xuất</a>
+                    {% else %}
+                        <a href="/login" style="color: white; text-decoration: none; background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 5px; display: inline-block; margin-right: 10px;">🔐 Đăng nhập</a>
+                        <a href="/register" style="color: white; text-decoration: none; background: rgba(255,255,255,0.3); padding: 8px 15px; border-radius: 5px; display: inline-block;">✍️ Đăng ký</a>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            {% if not user %}
+            <div style="background: #fff3cd; border: 2px solid #ffc107; padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: center;">
+                <p style="margin: 0; color: #856404;">
+                    ⚠️ Vui lòng <a href="/login" style="color: #4CAF50; font-weight: bold;">đăng nhập</a> hoặc <a href="/register" style="color: #4CAF50; font-weight: bold;">đăng ký</a> để sử dụng tính năng nhận diện
+                </p>
+            </div>
+            {% endif %}
+            
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('upload')">📤 Upload Ảnh</button>
+                <button class="tab-btn" onclick="switchTab('webcam')">📷 Webcam</button>
+            </div>
+
+            <!-- Tab Upload Ảnh -->
+            <div id="upload-tab" class="tab-content active">
+                <div class="upload-area" onclick="document.getElementById('upload').click()">
+                    <input type="file" id="upload" accept="image/*" hidden>
+                    <div class="upload-icon">📁</div>
+                    <p>Nhấp để chọn ảnh hoặc kéo thả ảnh vào đây</p>
+                    <p class="upload-hint">Hỗ trợ: JPG, PNG, JPEG</p>
+                </div>
+                <div id="preview-container" class="preview-container" style="display: none;">
+                    <img id="preview" class="preview-image">
+                    <button class="btn-detect" onclick="sendImage()">
+                        <span id="detect-text">🔍 Nhận diện</span>
+                        <span id="detect-loading" style="display: none;">⏳ Đang xử lý...</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab Webcam -->
+            <div id="webcam-tab" class="tab-content">
+                <div class="webcam-container">
+                    <div class="video-wrapper">
+                        <video id="video" autoplay playsinline style="display: none;"></video>
+                        <canvas id="result-canvas" style="display: none;"></canvas>
+                        <canvas id="canvas" style="display: none;"></canvas>
+                    </div>
+                    <div id="webcam-placeholder" class="webcam-placeholder">
+                        <div class="webcam-icon">📷</div>
+                        <p>Nhấn nút bên dưới để bật webcam</p>
+                    </div>
+                    <div class="webcam-controls">
+                        <button id="start-webcam" class="btn-webcam" onclick="startWebcam()">🎥 Bật Webcam</button>
+                        <button id="stop-webcam" class="btn-webcam" onclick="stopWebcam()" style="display: none;">⏹️ Tắt Webcam</button>
+                        <button id="toggle-detect" class="btn-toggle" onclick="toggleAutoDetect()" style="display: none;">▶️ Bật Nhận diện Tự động</button>
+                        <div id="speed-controls" style="display: none; margin-top: 15px; text-align: center;">
+                            <label style="display: block; margin-bottom: 8px; font-weight: 600;">⚡ Tốc độ nhận diện:</label>
+                            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                                <button onclick="changeDetectSpeed(1000)" class="btn-speed" style="padding: 8px 15px; border: 2px solid #4CAF50; background: white; border-radius: 5px; cursor: pointer;">Nhanh (1s)</button>
+                                <button onclick="changeDetectSpeed(2000)" class="btn-speed active" style="padding: 8px 15px; border: 2px solid #4CAF50; background: #4CAF50; color: white; border-radius: 5px; cursor: pointer;">Bình thường (2s)</button>
+                                <button onclick="changeDetectSpeed(3000)" class="btn-speed" style="padding: 8px 15px; border: 2px solid #4CAF50; background: white; border-radius: 5px; cursor: pointer;">Chậm (3s)</button>
+                                <button onclick="changeDetectSpeed(5000)" class="btn-speed" style="padding: 8px 15px; border: 2px solid #4CAF50; background: white; border-radius: 5px; cursor: pointer;">Rất chậm (5s)</button>
+                            </div>
+                            <p id="speed-display" style="margin-top: 8px; color: #666; font-size: 0.9em;">Bình thường (2s)</p>
+                        </div>
+                    </div>
+                    <div id="realtime-info" class="realtime-info" style="display: none;">
+                        <h4>📊 Thống kê real-time:</h4>
+                        <div id="realtime-stats"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kết quả -->
+            <div id="result-container" class="result-container" style="display: none;">
+                <h2>Kết quả nhận diện</h2>
+                <div class="result-image-wrapper">
+                    <img id="result" class="result-image">
+                </div>
+                <div id="result-info" class="result-info"></div>
+                <button class="btn-reset" onclick="resetAll()">🔄 Nhận diện lại</button>
+            </div>
+        </div>
+
+        <!-- Thông tin về độ chín -->
+        <div class="info-section">
+            <h3>Thông tin về các mức độ chín</h3>
+            <div class="info-cards">
+                <div class="info-card unripe">
+                    <div class="card-header">🟢 Chưa chín (Unripe)</div>
+                    <p>Chuối còn xanh, cứng, chưa sẵn sàng để ăn</p>
+                </div>
+                <div class="info-card ripe">
+                    <div class="card-header">🟡 Chín (Ripe)</div>
+                    <p>Chuối vàng, mềm vừa, sẵn sàng để ăn</p>
+                </div>
+                <div class="info-card overripe">
+                    <div class="card-header">🟤 Chín quá (Overripe)</div>
+                    <p>Chuối đã chín quá, có đốm nâu, mềm nhũn</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let stream = null;
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let resultCanvas = document.getElementById('result-canvas');
+        let ctx = canvas.getContext('2d');
+        let resultCtx = resultCanvas.getContext('2d');
+        let autoDetectInterval = null;
+        let isAutoDetecting = false;
+        let isProcessing = false;
+        let detectInterval = 2000; // Mặc định 2 giây (giảm từ 1 giây)
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            
+            if (tab === 'upload') {
+                document.getElementById('upload-tab').classList.add('active');
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            } else {
+                document.getElementById('webcam-tab').classList.add('active');
+                document.querySelectorAll('.tab-btn')[1].classList.add('active');
+            }
+        }
+
+        // Upload ảnh
+        document.getElementById('upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('preview').src = e.target.result;
+                    document.getElementById('preview-container').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Drag and drop
+        const uploadArea = document.querySelector('.upload-area');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#4CAF50';
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '#ddd';
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#ddd';
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                document.getElementById('upload').files = e.dataTransfer.files;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('preview').src = e.target.result;
+                    document.getElementById('preview-container').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function sendImage() {
+            {% if not user %}
+            alert('Vui lòng đăng nhập để sử dụng tính năng này!');
+            window.location.href = '/login';
+            return;
+            {% endif %}
+            
+            const input = document.getElementById('upload');
+            if (!input.files[0]) {
+                alert('Vui lòng chọn ảnh!');
+                return;
+            }
+
+            document.getElementById('detect-text').style.display = 'none';
+            document.getElementById('detect-loading').style.display = 'inline';
+            document.querySelector('.btn-detect').disabled = true;
+
+            const formData = new FormData();
+            formData.append('image', input.files[0]);
+            
+            fetch('/detect', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.image) {
+                    document.getElementById('result').src = 'data:image/jpeg;base64,' + data.image;
+                    document.getElementById('result-container').style.display = 'block';
+                    document.getElementById('result-container').scrollIntoView({ behavior: 'smooth' });
+                    
+                    // Hiển thị thông tin kết quả
+                    if (data.detections) {
+                        displayResultInfo(data.detections);
+                    }
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Không thể nhận diện'));
+                }
+            })
+            .catch(err => {
+                alert('Lỗi: ' + err.message);
+            })
+            .finally(() => {
+                document.getElementById('detect-text').style.display = 'inline';
+                document.getElementById('detect-loading').style.display = 'none';
+                document.querySelector('.btn-detect').disabled = false;
+            });
+        }
+
+        // Webcam functions
+        async function startWebcam() {
+            {% if not user %}
+            alert('Vui lòng đăng nhập để sử dụng tính năng này!');
+            window.location.href = '/login';
+            return;
+            {% endif %}
+            
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                
+                video.addEventListener('loadedmetadata', () => {
+                    const videoWrapper = document.querySelector('.video-wrapper');
+                    video.style.display = 'block';
+                    
+                    // Đặt kích thước canvas bằng với video
+                    resultCanvas.width = video.videoWidth;
+                    resultCanvas.height = video.videoHeight;
+                    resultCanvas.style.display = 'block';
+                    resultCanvas.style.position = 'absolute';
+                    resultCanvas.style.top = '0';
+                    resultCanvas.style.left = '0';
+                    resultCanvas.style.pointerEvents = 'none';
+                    resultCanvas.style.width = '100%';
+                    resultCanvas.style.height = '100%';
+                    resultCanvas.style.objectFit = 'contain';
+                    
+                    if (videoWrapper) {
+                        videoWrapper.style.position = 'relative';
+                        videoWrapper.style.display = 'inline-block';
+                        videoWrapper.style.width = '100%';
+                        videoWrapper.style.maxWidth = '100%';
+                    }
+                });
+                
+                document.getElementById('webcam-placeholder').style.display = 'none';
+                document.getElementById('start-webcam').style.display = 'none';
+                document.getElementById('stop-webcam').style.display = 'inline-block';
+                document.getElementById('toggle-detect').style.display = 'inline-block';
+                document.getElementById('speed-controls').style.display = 'block';
+            } catch (err) {
+                alert('Không thể truy cập webcam: ' + err.message);
+            }
+        }
+
+        function stopWebcam() {
+            // Dừng auto-detect nếu đang chạy
+            if (autoDetectInterval) {
+                clearInterval(autoDetectInterval);
+                autoDetectInterval = null;
+                isAutoDetecting = false;
+            }
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            video.srcObject = null;
+            video.style.display = 'none';
+            resultCanvas.style.display = 'none';
+            document.getElementById('webcam-placeholder').style.display = 'block';
+            document.getElementById('start-webcam').style.display = 'inline-block';
+            document.getElementById('stop-webcam').style.display = 'none';
+            document.getElementById('toggle-detect').style.display = 'none';
+            document.getElementById('realtime-info').style.display = 'none';
+            document.getElementById('speed-controls').style.display = 'none';
+        }
+
+        function toggleAutoDetect() {
+            {% if not user %}
+            alert('Vui lòng đăng nhập để sử dụng tính năng này!');
+            window.location.href = '/login';
+            return;
+            {% endif %}
+            
+            if (isAutoDetecting) {
+                // Tắt auto-detect
+                clearInterval(autoDetectInterval);
+                autoDetectInterval = null;
+                isAutoDetecting = false;
+                document.getElementById('toggle-detect').innerHTML = '▶️ Bật Nhận diện Tự động';
+                document.getElementById('toggle-detect').classList.remove('active');
+                document.getElementById('realtime-info').style.display = 'none';
+                // Xóa canvas kết quả
+                resultCtx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+            } else {
+                // Bật auto-detect
+                isAutoDetecting = true;
+                document.getElementById('toggle-detect').innerHTML = '⏸️ Tắt Nhận diện Tự động';
+                document.getElementById('toggle-detect').classList.add('active');
+                document.getElementById('realtime-info').style.display = 'block';
+                // Bắt đầu nhận diện định kỳ với interval có thể điều chỉnh
+                autoDetectInterval = setInterval(detectFrame, detectInterval);
+                detectFrame(); // Nhận diện ngay lập tức
+            }
+        }
+        
+        function changeDetectSpeed(speed) {
+            detectInterval = speed;
+            if (isAutoDetecting) {
+                clearInterval(autoDetectInterval);
+                autoDetectInterval = setInterval(detectFrame, detectInterval);
+            }
+            // Cập nhật hiển thị
+            const speedLabels = {
+                1000: 'Nhanh (1s)',
+                2000: 'Bình thường (2s)',
+                3000: 'Chậm (3s)',
+                5000: 'Rất chậm (5s)'
+            };
+            document.getElementById('speed-display').textContent = speedLabels[speed] || 'Tùy chỉnh';
+        }
+
+        function detectFrame() {
+            // Kiểm tra video đã sẵn sàng chưa
+            if (!video || !video.videoWidth || !video.videoHeight) {
+                console.log('Video chưa sẵn sàng');
+                return;
+            }
+            
+            // Kiểm tra nếu đang xử lý frame trước đó
+            if (isProcessing) {
+                console.log('Đang xử lý frame trước đó, bỏ qua');
+                return;
+            }
+            
+            isProcessing = true;
+            
+            try {
+                // Đặt kích thước canvas
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                
+                // Vẽ frame từ video lên canvas
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                // Chuyển đổi canvas thành blob
+                canvas.toBlob(function(blob) {
+                    if (!blob) {
+                        console.error('Không thể tạo blob từ canvas');
+                        isProcessing = false;
+                        return;
+                    }
+                    
+                    const formData = new FormData();
+                    formData.append('image', blob, 'frame.jpg');
+                    
+                    fetch('/detect', {
+                        method: 'POST',
+                        body: formData
+                    })
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error(`HTTP error! status: ${res.status}`);
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.success && data.image) {
+                        // Hiển thị kết quả trên canvas overlay
+                        const img = new Image();
+                        img.onload = function() {
+                            resultCtx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+                            resultCtx.drawImage(img, 0, 0, resultCanvas.width, resultCanvas.height);
+                        };
+                        img.onerror = function() {
+                            console.error('Lỗi khi tải ảnh kết quả');
+                        };
+                        img.src = 'data:image/jpeg;base64,' + data.image;
+                        
+                        // Cập nhật thống kê real-time
+                        if (data.detections) {
+                            updateRealtimeStats(data.detections);
+                        }
+                    } else {
+                        console.error('Lỗi nhận diện:', data.error || 'Không có dữ liệu');
+                    }
+                })
+                .catch(err => {
+                    console.error('Lỗi nhận diện: ', err);
+                    // Không dừng auto-detect khi có lỗi, chỉ log ra console
+                })
+                .finally(() => {
+                    isProcessing = false;
+                });
+                }, 'image/jpeg', 0.6); // Giảm chất lượng xuống 60% để tăng tốc độ và giảm lag
+            } catch (error) {
+                console.error('Lỗi trong detectFrame:', error);
+                isProcessing = false;
+            }
+        }
+
+        function updateRealtimeStats(detections) {
+            const statsDiv = document.getElementById('realtime-stats');
+            if (detections && detections.length > 0) {
+                const counts = {};
+                detections.forEach(d => {
+                    counts[d.class] = (counts[d.class] || 0) + 1;
+                });
+                
+                const classNames = {
+                    'unripe': '🟢 Chưa chín',
+                    'ripe': '🟡 Chín',
+                    'overripe': '🟤 Chín quá'
+                };
+                
+                let html = '<div class="stats-grid">';
+                Object.keys(counts).forEach(cls => {
+                    html += `<div class="stat-item">
+                        <span class="stat-label">${classNames[cls] || cls}:</span>
+                        <span class="stat-value">${counts[cls]} trái</span>
+                    </div>`;
+                });
+                html += '</div>';
+                statsDiv.innerHTML = html;
+            } else {
+                statsDiv.innerHTML = '<p class="no-detection">Không phát hiện chuối</p>';
+            }
+        }
+
+        function displayResultInfo(detections) {
+            const infoDiv = document.getElementById('result-info');
+            if (detections && detections.length > 0) {
+                let html = '<div class="detection-summary"><h4>Tổng kết:</h4><ul>';
+                const counts = {};
+                detections.forEach(d => {
+                    counts[d.class] = (counts[d.class] || 0) + 1;
+                });
+                
+                const classNames = {
+                    'unripe': '🟢 Chưa chín',
+                    'ripe': '🟡 Chín',
+                    'overripe': '🟤 Chín quá'
+                };
+                
+                Object.keys(counts).forEach(cls => {
+                    html += `<li>${classNames[cls] || cls}: ${counts[cls]} trái</li>`;
+                });
+                html += '</ul></div>';
+                infoDiv.innerHTML = html;
+            } else {
+                infoDiv.innerHTML = '<p class="no-detection">Không phát hiện chuối trong ảnh</p>';
+            }
+        }
+
+        function resetAll() {
+            document.getElementById('result-container').style.display = 'none';
+            document.getElementById('preview-container').style.display = 'none';
+            document.getElementById('upload').value = '';
+            document.getElementById('result-info').innerHTML = '';
+        }
+    </script>
+</body>
+</html>

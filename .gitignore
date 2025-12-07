@@ -1,6 +1,39 @@
-# Bỏ qua các file tạm của Python
-*.pyc
+# Python
 __pycache__/
-
-# Bỏ qua thư mục môi trường ảo (nếu có)
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
 venv/
+ENV/
+.venv
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+database/*.db
+
+# Uploads và exports
+uploads/*
+!uploads/.gitkeep
+exports/*
+!exports/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Model files (nếu quá lớn, có thể ignore)
+# models/*.pt
